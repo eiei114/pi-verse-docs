@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
-const { McpClientError, runOneShotMcpRequest, runOneShotMcpRequests } = await import("../lib/stdio-mcp-client.ts");
+const { FALLBACK_CLIENT_VERSION, McpClientError, getDefaultClientInfo, resolveClientVersion, runOneShotMcpRequest, runOneShotMcpRequests } =
+  await import("../lib/stdio-mcp-client.ts");
+
+const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 const fakeServer = String.raw`
 const readline = require("node:readline");
@@ -89,6 +95,22 @@ rl.on("line", (line) => {
 });
 `;
 
+const clientInfoEchoServer = String.raw`
+const readline = require("node:readline");
+const rl = readline.createInterface({ input: process.stdin });
+rl.on("line", (line) => {
+  const message = JSON.parse(line);
+  if (message.method === "initialize") {
+    process.stderr.write("CLIENT_INFO " + JSON.stringify(message.params.clientInfo) + "\n");
+    console.log(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: {} }));
+    return;
+  }
+  if (message.method === "tools/list") {
+    console.log(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { tools: [] } }));
+  }
+});
+`;
+
 const waitingServer = String.raw`
 const readline = require("node:readline");
 const rl = readline.createInterface({ input: process.stdin });
@@ -112,6 +134,89 @@ test("runOneShotMcpRequest initializes, calls one method, and returns the result
 
   assert.deepEqual(result.response.result, { tools: [{ name: "search_verse_docs", description: "Search Verse docs" }] });
 });
+
+test("runOneShotMcpRequest reports the package manifest version as clientInfo", async () => {
+  const clientInfo = { name: "pi-verse-docs", version: packageJson.version };
+  const result = await runOneShotMcpRequest(
+    { command: process.execPath, args: ["-e", clientInfoEchoServer], source: "clientInfo fake server" },
+    "tools/list",
+    undefined,
+    { timeoutMs: 2000 },
+  );
+
+  const reported = parseClientInfoFromStderr(result.stderr);
+  assert.deepEqual(reported, clientInfo);
+  assert.equal(reported.version, packageJson.version, "clientInfo version must match package.json");
+});
+
+test("runOneShotMcpRequest still honours an explicit clientInfo override", async () => {
+  const override = { name: "pi-verse-docs", version: "9.9.9-test" };
+  const result = await runOneShotMcpRequest(
+    { command: process.execPath, args: ["-e", clientInfoEchoServer], source: "clientInfo fake server" },
+    "tools/list",
+    undefined,
+    { timeoutMs: 2000, clientInfo: override },
+  );
+
+  assert.deepEqual(parseClientInfoFromStderr(result.stderr), override);
+});
+
+test("getDefaultClientInfo pins the client name and reads the package version", () => {
+  const info = getDefaultClientInfo();
+  assert.deepEqual(info, { name: "pi-verse-docs", version: packageJson.version });
+});
+
+test("resolveClientVersion reads a version from a manifest path", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-verse-docs-"));
+  try {
+    const manifestPath = join(dir, "package.json");
+    writeFileSync(manifestPath, JSON.stringify({ name: "pi-verse-docs", version: "1.2.3" }));
+    assert.equal(resolveClientVersion(manifestPath), "1.2.3");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("resolveClientVersion falls back to a safe version when the manifest is unusable", () => {
+  const dir = mkdtempSync(join(tmpdir(), "pi-verse-docs-"));
+  try {
+    const missing = join(dir, "missing", "package.json");
+    const malformed = join(dir, "malformed.json");
+    writeFileSync(malformed, "{ not json");
+    const noVersion = join(dir, "no-version.json");
+    writeFileSync(noVersion, JSON.stringify({ name: "pi-verse-docs" }));
+    const invalidVersion = join(dir, "invalid-version.json");
+    writeFileSync(invalidVersion, JSON.stringify({ name: "pi-verse-docs", version: "01.2.3" }));
+
+    for (const manifestPath of [missing, malformed, noVersion, invalidVersion]) {
+      assert.equal(resolveClientVersion(manifestPath), FALLBACK_CLIENT_VERSION);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a fallback client version still lets the initialize request succeed", async () => {
+  const result = await runOneShotMcpRequest(
+    { command: process.execPath, args: ["-e", clientInfoEchoServer], source: "clientInfo fake server" },
+    "tools/list",
+    undefined,
+    { timeoutMs: 2000, clientInfo: { name: "pi-verse-docs", version: FALLBACK_CLIENT_VERSION } },
+  );
+
+  assert.deepEqual(parseClientInfoFromStderr(result.stderr), {
+    name: "pi-verse-docs",
+    version: FALLBACK_CLIENT_VERSION,
+  });
+  assert.ok(result.response.result);
+  assert.equal(FALLBACK_CLIENT_VERSION, "0.0.0");
+});
+
+function parseClientInfoFromStderr(stderr) {
+  const line = stderr.split("\n").find((candidate) => candidate.startsWith("CLIENT_INFO "));
+  assert.ok(line, `expected a CLIENT_INFO line in stderr, got: ${stderr}`);
+  return JSON.parse(line.slice("CLIENT_INFO ".length));
+}
 
 test("runOneShotMcpRequest preserves UTF-8 split across stdout chunks", async () => {
   const text = "📚 Verse 日本語";

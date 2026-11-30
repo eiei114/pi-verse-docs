@@ -17,6 +17,7 @@
 - Force LF checkouts for the linted sources and declare read-only workflow permissions so the Windows CI job and the workflow audit stay clean.
 - Prepare patch version 0.3.12 for the Pi SDK 1.5.2 update; this does not publish or release the package.
 - Require an explicit manual release workflow run; merging a version update no longer publishes automatically.
+- Report the installed package version in the MCP `initialize` `clientInfo` instead of the hand-maintained `0.2.0` literal, so upstream `verse-mcp` servers and their diagnostics see the client that actually called them. A manifest read failure falls back to `0.0.0` and never fails the tool call.
 
 ### Documentation
 

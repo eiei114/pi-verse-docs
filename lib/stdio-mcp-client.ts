@@ -1,6 +1,8 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { basename } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
 import { StringDecoder } from "node:string_decoder";
+import { fileURLToPath } from "node:url";
 import type { VerseMcpCommand } from "./verse-mcp-locator.ts";
 
 export interface JsonRpcSuccess<T = unknown> {
@@ -47,10 +49,52 @@ interface PendingRequest {
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const MCP_PROTOCOL_VERSION = "2024-11-05";
-const DEFAULT_CLIENT_INFO = { name: "pi-verse-docs", version: "0.2.0" };
+const CLIENT_NAME = "pi-verse-docs";
+
+/** Reported instead of throwing when the package manifest cannot be read. */
+export const FALLBACK_CLIENT_VERSION = "0.0.0";
+
+const PACKAGE_MANIFEST_PATH = resolve(dirname(dirname(fileURLToPath(import.meta.url))), "package.json");
+const SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+
+let cachedPackageVersion: string | undefined;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function readVersionFromManifest(manifestPath: string): string | undefined {
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
+    if (!isRecord(manifest)) return undefined;
+
+    const version = manifest.version;
+    if (typeof version !== "string" || !SEMVER_PATTERN.test(version)) return undefined;
+    return version;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Resolve the version reported as the MCP `clientInfo`, from the installed package manifest.
+ * A missing, unreadable or invalid manifest falls back to {@link FALLBACK_CLIENT_VERSION}
+ * so a request path never throws over version bookkeeping.
+ */
+export function resolveClientVersion(manifestPath: string = PACKAGE_MANIFEST_PATH): string {
+  const isPackageManifest = manifestPath === PACKAGE_MANIFEST_PATH;
+  if (isPackageManifest && cachedPackageVersion !== undefined) return cachedPackageVersion;
+
+  const version = readVersionFromManifest(manifestPath);
+  if (version === undefined) return FALLBACK_CLIENT_VERSION;
+
+  if (isPackageManifest) cachedPackageVersion = version;
+  return version;
+}
+
+/** Build the default `clientInfo` sent on MCP `initialize`. */
+export function getDefaultClientInfo(): { name: string; version: string } {
+  return { name: CLIENT_NAME, version: resolveClientVersion() };
 }
 
 function truncate(value: string, maxChars = 20_000): string {
@@ -291,7 +335,7 @@ export async function runOneShotMcpRequests(
     await sendRequest("initialize", {
       protocolVersion: MCP_PROTOCOL_VERSION,
       capabilities: {},
-      clientInfo: options.clientInfo ?? DEFAULT_CLIENT_INFO,
+      clientInfo: options.clientInfo ?? getDefaultClientInfo(),
     });
 
     writeMessage(child, { jsonrpc: "2.0", method: "notifications/initialized" });
