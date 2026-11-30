@@ -8,10 +8,10 @@ import { discoverAndLoadExtensions } from "@earendil-works/pi-coding-agent";
 
 const root = dirname(fileURLToPath(new URL("../package.json", import.meta.url)));
 
-// pi-schema is the validator Pi 1.5.x runs on tool arguments. Pi 1.5.2 lists it
-// as a dependency of pi-ai and pi-agent-core, so a checkout without an explicit
-// pin can end up with the validator nested under those packages instead of next
-// to pi-coding-agent. This resolves the package the manifest pins, which is the
+// pi-schema is the validator Pi runs on tool arguments (1.5.0 onward). Pi 1.5.2
+// and later list it as a dependency of pi-ai and pi-agent-core, so a checkout
+// without an explicit pin can end up with the validator nested under those
+// packages instead of next to pi-coding-agent. This resolves the package the manifest pins, which is the
 // copy Pi's own validation entry point imports.
 function resolvePiSchemaEntry() {
   const candidates = [];
@@ -38,7 +38,7 @@ const tools = (loadedTools instanceof Map ? [...loadedTools.values()] : [...(loa
   .map((tool) => tool.definition ?? tool);
 const toolNamed = (name) => tools.find((tool) => tool.name === name);
 
-test("the actual Pi 1.5.x loader loads this extension without errors", () => {
+test("the actual pinned Pi loader loads this extension without errors", () => {
   assert.deepEqual(loaded.errors, []);
   assert.deepEqual(loaded.warnings ?? [], []);
   assert.equal(loaded.extensions.length, 1);
@@ -96,7 +96,7 @@ test("every registered tool schema compiles under the hosted pi-schema validator
   }
 });
 
-test("tool arguments are validated and coerced like Pi 1.5.x does", () => {
+test("tool arguments are validated and coerced the way Pi does", () => {
   const validator = compile(toolNamed("verse_docs_search").parameters, { coerce: true });
 
   assert.deepEqual(validator.parse({ query: "decides", maxChars: "2500", timeoutMs: "1500" }), {
