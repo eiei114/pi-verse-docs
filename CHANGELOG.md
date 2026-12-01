@@ -18,6 +18,10 @@
 - Prepare patch version 0.3.12 for the Pi SDK 1.5.2 update; this does not publish or release the package.
 - Require an explicit manual release workflow run; merging a version update no longer publishes automatically.
 - Report the installed package version in the MCP `initialize` `clientInfo` instead of the hand-maintained `0.2.0` literal, so upstream `verse-mcp` servers and their diagnostics see the client that actually called them. A manifest read failure falls back to `0.0.0` and never fails the tool call.
+- Move the exact Pi SDK development and test pins from 1.5.2 to 1.6.0, keeping wildcard peer ranges and the `typebox` devDependency untouched. The 1.6.0 breaking change to extension components (`render()` returning `readonly string[]` and `Container` caching its array) does not reach this package, which registers commands and tools only and implements no component.
+- Refresh the committed smoke evidence for Pi SDK 1.6.0 from an actual pinned-CLI run on Windows: all four `sdk_versions` and all five cases pass, and `host_shell` records the 1.6.0 process output instead of a copied 1.5.2 line.
+- Update `docs/pi-sdk-compatibility.md` to the 1.6.0 wave, including the `#9549` component-render change and why the extension surface is unaffected.
+- Land the 1.6.0 pin move inside the already prepared unreleased `0.3.12` patch; nothing here publishes, tags or releases the package.
 
 ### Documentation
 
