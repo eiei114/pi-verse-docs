@@ -108,11 +108,14 @@ passed; status may still say `ready` when `verse-mcp` is found.
   Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/),
   then restart Pi so it inherits the updated PATH.
 - **Python too old:** `Found Python ${version.raw} at ${candidate}, but verse-mcp requires Python 3.10+`
-  (for example, Python 3.9). Install Python 3.10 or newer and ensure that
-  the first candidate checked (`py -3` on Windows, then `python` and `python3`)
-  resolves to it. Put its PATH entry before older interpreters if needed, then
-  rerun `verse_docs_status`.
-- **Python version unknown:** `Found Python launcher at ${candidate}, but could not determine the version.`
+  (for example, Python 3.9). This is reported only after every candidate
+  (`py -3` on Windows, then `python` and `python3`) failed to meet the minimum.
+  Install Python 3.10 or newer, put its PATH entry before older interpreters if
+  needed, then rerun `verse_docs_status`.
+- **Python version unknown:**
+  `Found Python launcher at ${candidate}, but could not determine the version. Install Python 3.10+ from https://www.python.org/downloads/`
+  Reported only when no candidate could state its version; a launcher that
+  cannot report one no longer stops the remaining candidates from being probed.
   Check the reported candidate with `--version`;
   install or repair the Python launcher if it cannot report its version.
 - **Neither `verse-mcp` nor `uvx` found:**

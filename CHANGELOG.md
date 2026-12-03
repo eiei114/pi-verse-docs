@@ -22,6 +22,7 @@
 - Refresh the committed smoke evidence for Pi SDK 1.6.0 from an actual pinned-CLI run on Windows: all four `sdk_versions` and all five cases pass, and `host_shell` records the 1.6.0 process output instead of a copied 1.5.2 line.
 - Update `docs/pi-sdk-compatibility.md` to the 1.6.0 wave, including the `#9549` component-render change and why the extension surface is unaffected.
 - Land the 1.6.0 pin move inside the already prepared unreleased `0.3.12` patch; nothing here publishes, tags or releases the package.
+- Keep probing the remaining Python candidates when one launcher cannot report a version, and accept `Python X.Y` version lines with the patch defaulting to `0`, so `verse_docs_status` finds a working 3.10+ interpreter on PATH instead of blaming the first launcher. A found but too-old interpreter still wins over an unversioned one, and the "could not determine the version" message is now reported only after every candidate was tried, names the launcher that misbehaved and includes the python.org install URL.
 
 ### Documentation
 

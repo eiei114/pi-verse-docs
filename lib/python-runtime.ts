@@ -43,17 +43,23 @@ function getPythonCandidateSpecs(platform: NodeJS.Platform): PythonCandidateSpec
   return common;
 }
 
-function parsePythonVersion(
-  versionText: string,
-): { major: number; minor: number; patch: number; raw: string } | undefined {
-  const match = versionText.match(/Python\s+(\d+)\.(\d+)\.(\d+)/i);
+interface ParsedPythonVersion {
+  major: number;
+  minor: number;
+  patch: number;
+  raw: string;
+}
+
+function parsePythonVersion(versionText: string): ParsedPythonVersion | undefined {
+  const match = versionText.match(/Python\s+(\d+)\.(\d+)(?:\.(\d+))?/i);
   if (!match) return undefined;
 
+  const patch = match[3] ?? "0";
   return {
     major: Number(match[1]),
     minor: Number(match[2]),
-    patch: Number(match[3]),
-    raw: `${match[1]}.${match[2]}.${match[3]}`,
+    patch: Number(patch),
+    raw: `${match[1]}.${match[2]}.${patch}`,
   };
 }
 
@@ -85,6 +91,8 @@ export async function probePythonRuntime(options: ProbePythonOptions = {}): Prom
   const exists = options.exists ?? pathExists;
   const getVersion = options.getVersion ?? runPythonVersion;
   const checked: string[] = [];
+  let unversioned: PythonCommand | undefined;
+  let outdated: { command: PythonCommand; version: ParsedPythonVersion } | undefined;
 
   for (const spec of getPythonCandidateSpecs(platform)) {
     const candidates = getPathCommandCandidates(spec.name, platform, env);
@@ -101,31 +109,53 @@ export async function probePythonRuntime(options: ProbePythonOptions = {}): Prom
 
       const versionText = await getVersion(command);
       const version = versionText ? parsePythonVersion(versionText) : undefined;
+
       if (!version) {
-        return {
-          supported: false,
-          platform,
-          found: true,
-          command,
-          checked,
-          message: `Found Python launcher at ${candidate}, but could not determine the version.`,
-        };
+        unversioned ??= command;
+        continue;
       }
 
       const supported =
         version.major > MIN_PYTHON_MAJOR || (version.major === MIN_PYTHON_MAJOR && version.minor >= MIN_PYTHON_MINOR);
-      return {
-        supported,
-        platform,
-        found: true,
-        version: version.raw,
-        command,
-        checked,
-        message: supported
-          ? `Found Python ${version.raw} at ${candidate}`
-          : `Found Python ${version.raw} at ${candidate}, but verse-mcp requires Python ${MIN_PYTHON_MAJOR}.${MIN_PYTHON_MINOR}+`,
-      };
+
+      if (supported) {
+        return {
+          supported: true,
+          platform,
+          found: true,
+          version: version.raw,
+          command,
+          checked,
+          message: `Found Python ${version.raw} at ${candidate}`,
+        };
+      }
+
+      outdated ??= { command, version };
     }
+  }
+
+  if (outdated) {
+    const candidate = outdated.command.command;
+    return {
+      supported: false,
+      platform,
+      found: true,
+      version: outdated.version.raw,
+      command: outdated.command,
+      checked,
+      message: `Found Python ${outdated.version.raw} at ${candidate}, but verse-mcp requires Python ${MIN_PYTHON_MAJOR}.${MIN_PYTHON_MINOR}+`,
+    };
+  }
+
+  if (unversioned) {
+    return {
+      supported: false,
+      platform,
+      found: true,
+      command: unversioned,
+      checked,
+      message: `Found Python launcher at ${unversioned.command}, but could not determine the version. Install Python ${MIN_PYTHON_MAJOR}.${MIN_PYTHON_MINOR}+ from https://www.python.org/downloads/`,
+    };
   }
 
   return {
