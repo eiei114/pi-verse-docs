@@ -69,6 +69,7 @@ test("probePythonRuntime keeps probing when a launcher cannot report a version",
   assert.deepEqual(status.command?.args, []);
   assert.equal(status.command?.source, "PATH:python3");
   assert.match(status.message, /Python 3\.12\.4/i);
+  assert.doesNotMatch(status.message, /Also probed/i);
 });
 
 test("probePythonRuntime names the launcher when no candidate reports a version", async () => {
@@ -88,6 +89,7 @@ test("probePythonRuntime names the launcher when no candidate reports a version"
   assert.match(status.message, /\/usr\/bin\/python3/);
   assert.match(status.message, /could not determine the version/i);
   assert.match(status.message, /python\.org\/downloads/i);
+  assert.doesNotMatch(status.message, /Also probed/i);
 });
 
 test("probePythonRuntime accepts a two-component version line", async () => {
@@ -120,4 +122,61 @@ test("probePythonRuntime prefers a later candidate that meets the minimum", asyn
   assert.equal(status.version, "3.12.1");
   assert.equal(status.command?.command, "/opt/py312/bin/python3");
   assert.match(status.message, /\/opt\/py312\/bin\/python3/);
+});
+
+test("probePythonRuntime lists every launcher when no candidate reports a version", async () => {
+  const status = await probePythonRuntime({
+    platform: "win32",
+    env: {
+      PATH: "C:\\Windows;C:\\Python312",
+      PATHEXT: ".EXE",
+    },
+    exists: async (path) =>
+      path === "C:\\Windows\\py.exe" ||
+      path === "C:\\Python312\\python.exe" ||
+      path === "C:\\Python312\\python3.exe",
+    getVersion: async () => undefined,
+  });
+
+  assert.equal(status.found, true);
+  assert.equal(status.supported, false);
+  assert.equal(status.version, undefined);
+  assert.equal(status.command?.command, "C:\\Windows\\py.exe");
+  assert.deepEqual(status.command?.args, ["-3"]);
+  assert.equal(
+    status.message,
+    "Found Python launcher at C:\\Windows\\py.exe, but could not determine the version. Install Python 3.10+ from https://www.python.org/downloads/ Also probed without a version: C:\\Python312\\python.exe, C:\\Python312\\python3.exe",
+  );
+  assert.deepEqual(status.checked, [
+    "C:\\Windows\\py",
+    "C:\\Windows\\py.exe",
+    "C:\\Python312\\py",
+    "C:\\Python312\\py.exe",
+    "C:\\Windows\\python",
+    "C:\\Windows\\python.exe",
+    "C:\\Python312\\python",
+    "C:\\Python312\\python.exe",
+    "C:\\Windows\\python3",
+    "C:\\Windows\\python3.exe",
+    "C:\\Python312\\python3",
+    "C:\\Python312\\python3.exe",
+  ]);
+});
+
+test("probePythonRuntime still reports an outdated launcher ahead of unversioned ones", async () => {
+  const status = await probePythonRuntime({
+    platform: "linux",
+    env: {
+      PATH: "/usr/bin:/usr/local/bin",
+    },
+    exists: async (path) => path === "/usr/bin/python" || path === "/usr/local/bin/python3",
+    getVersion: async (command) => (command.command === "/usr/bin/python" ? "Python 3.9.6" : undefined),
+  });
+
+  assert.equal(status.found, true);
+  assert.equal(status.supported, false);
+  assert.equal(status.version, "3.9.6");
+  assert.equal(status.command?.command, "/usr/bin/python");
+  assert.equal(status.message, "Found Python 3.9.6 at /usr/bin/python, but verse-mcp requires Python 3.10+");
+  assert.doesNotMatch(status.message, /Also probed/i);
 });
