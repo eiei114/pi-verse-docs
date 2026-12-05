@@ -113,10 +113,12 @@ passed; status may still say `ready` when `verse-mcp` is found.
   Install Python 3.10 or newer, put its PATH entry before older interpreters if
   needed, then rerun `verse_docs_status`.
 - **Python version unknown:**
-  `Found Python launcher at ${candidate}, but could not determine the version. Install Python 3.10+ from https://www.python.org/downloads/`
+  `Found Python launcher at ${candidate}, but could not determine the version. Install Python 3.10+ from https://www.python.org/downloads/ Also probed without a version: ${other}, ${another}`
   Reported only when no candidate could state its version; a launcher that
   cannot report one no longer stops the remaining candidates from being probed.
-  Check the reported candidate with `--version`;
+  The trailing list names every other candidate that was probed without a
+  version, and is omitted when only one candidate was probed.
+  Check each reported candidate with `--version`;
   install or repair the Python launcher if it cannot report its version.
 - **Neither `verse-mcp` nor `uvx` found:**
   `verse-mcp was not found on PATH, and uvx fallback is unavailable. Install verse-mcp or uv.`

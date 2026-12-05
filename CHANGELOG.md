@@ -23,6 +23,8 @@
 - Update `docs/pi-sdk-compatibility.md` to the 1.6.0 wave, including the `#9549` component-render change and why the extension surface is unaffected.
 - Land the 1.6.0 pin move inside the already prepared unreleased `0.3.12` patch; nothing here publishes, tags or releases the package.
 - Keep probing the remaining Python candidates when one launcher cannot report a version, and accept `Python X.Y` version lines with the patch defaulting to `0`, so `verse_docs_status` finds a working 3.10+ interpreter on PATH instead of blaming the first launcher. A found but too-old interpreter still wins over an unversioned one, and the "could not determine the version" message is now reported only after every candidate was tried, names the launcher that misbehaved and includes the python.org install URL.
+- Name every Python candidate that could not report a version in the "could not determine the version" message: the first launcher keeps the existing sentence and the remaining ones are appended as ` Also probed without a version: <cmd>, <cmd>`, so a user whose launchers all stay silent sees every install to repair instead of only the first. The probe order, the `checked` list and the supported and too-old messages are unchanged, and the list is omitted when a single candidate was probed.
+- Prepare patch version 0.3.13 for the unversioned-candidate message change; this does not publish, tag or release the package.
 
 ### Documentation
 

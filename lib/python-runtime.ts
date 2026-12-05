@@ -91,7 +91,7 @@ export async function probePythonRuntime(options: ProbePythonOptions = {}): Prom
   const exists = options.exists ?? pathExists;
   const getVersion = options.getVersion ?? runPythonVersion;
   const checked: string[] = [];
-  let unversioned: PythonCommand | undefined;
+  const unversioned: PythonCommand[] = [];
   let outdated: { command: PythonCommand; version: ParsedPythonVersion } | undefined;
 
   for (const spec of getPythonCandidateSpecs(platform)) {
@@ -111,7 +111,7 @@ export async function probePythonRuntime(options: ProbePythonOptions = {}): Prom
       const version = versionText ? parsePythonVersion(versionText) : undefined;
 
       if (!version) {
-        unversioned ??= command;
+        unversioned.push(command);
         continue;
       }
 
@@ -147,14 +147,17 @@ export async function probePythonRuntime(options: ProbePythonOptions = {}): Prom
     };
   }
 
-  if (unversioned) {
+  if (unversioned.length > 0) {
+    const [first, ...others] = unversioned;
+    const otherCommands = others.map((entry) => entry.command).join(", ");
+    const alsoProbed = otherCommands ? ` Also probed without a version: ${otherCommands}` : "";
     return {
       supported: false,
       platform,
       found: true,
-      command: unversioned,
+      command: first,
       checked,
-      message: `Found Python launcher at ${unversioned.command}, but could not determine the version. Install Python ${MIN_PYTHON_MAJOR}.${MIN_PYTHON_MINOR}+ from https://www.python.org/downloads/`,
+      message: `Found Python launcher at ${first.command}, but could not determine the version. Install Python ${MIN_PYTHON_MAJOR}.${MIN_PYTHON_MINOR}+ from https://www.python.org/downloads/${alsoProbed}`,
     };
   }
 
