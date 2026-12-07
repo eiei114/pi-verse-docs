@@ -152,6 +152,10 @@ export function formatVerseDocsStatus(summary: VerseDocsStatusSummary, options: 
   return lines.join("\n");
 }
 
+export function formatMissingCommandError(summary: VerseDocsStatusSummary): string {
+  return formatVerseDocsStatus(summary, { verbose: true });
+}
+
 export function statusNotificationLevel(summary: VerseDocsStatusSummary): "info" | "warning" {
   return summary.ready ? "info" : "warning";
 }

@@ -3,6 +3,7 @@ import test from "node:test";
 
 const { callVerseDocsTool } = await import("../lib/verse-docs.ts");
 const { McpClientError } = await import("../lib/stdio-mcp-client.ts");
+const { formatVerseDocsStatus } = await import("../lib/status.ts");
 
 const fakeServer = String.raw`
 const readline = require("node:readline");
@@ -145,4 +146,63 @@ test("callVerseDocsTool reports when verse-mcp exits before responding", async (
     "MCP process exited before responding",
     "Failed to run verse-mcp for search_verse_docs: MCP process exited before responding",
   );
+});
+
+test("callVerseDocsTool throws the verbose status summary when verse-mcp is missing", async () => {
+  // Same fake summary values as tests/status.test.mjs, with verse-mcp not found.
+  const summary = {
+    ready: false,
+    python: {
+      supported: true,
+      platform: "linux",
+      found: true,
+      version: "3.12.1",
+      command: { command: "/usr/bin/python3", args: ["-3"], source: "PATH:python3" },
+      checked: ["/usr/bin/python3", "/usr/local/bin/python3"],
+      message: "Found Python 3.12.1 at /usr/bin/python3",
+    },
+    verseMcp: {
+      supported: true,
+      platform: "linux",
+      found: false,
+      checked: ["/usr/local/bin/verse-mcp", "/usr/local/bin/uvx"],
+      message: "verse-mcp was not found on PATH, and uvx fallback is unavailable.",
+    },
+    cacheDir: "/cache/verse-mcp",
+    installHints: [
+      "Install verse-mcp with pip: pip install git+https://github.com/BurgersJackson/verse-mcp.git",
+      "Or use uvx on demand: uvx --from git+https://github.com/BurgersJackson/verse-mcp verse-mcp",
+    ],
+  };
+  let resolverCalls = 0;
+  let inspectCalls = 0;
+
+  await assert.rejects(
+    () =>
+      callVerseDocsTool("search_verse_docs", { query: "decides" }, {
+        resolveCommand: async () => {
+          resolverCalls += 1;
+          return { ...summary.verseMcp, platform: process.platform };
+        },
+        inspectStatus: async () => {
+          inspectCalls += 1;
+          return summary;
+        },
+        request: async () => {
+          assert.fail("request must not run when verse-mcp is missing");
+        },
+      }),
+    (error) => {
+      assert.equal(error.message, formatVerseDocsStatus(summary, { verbose: true }));
+      assert.ok(error.message.startsWith("pi-verse-docs status: setup needed"));
+      assert.ok(error.message.includes(`verse-mcp: ${summary.verseMcp.message}`));
+      assert.ok(error.message.includes("install_hints:"));
+      for (const hint of summary.installHints) assert.ok(error.message.includes(`- ${hint}`));
+      assert.ok(error.message.includes(["verse_mcp_checked:", "- /usr/local/bin/verse-mcp", "- /usr/local/bin/uvx"].join("\n")));
+      return true;
+    },
+  );
+
+  assert.equal(resolverCalls, 1);
+  assert.equal(inspectCalls, 1);
 });

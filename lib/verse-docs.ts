@@ -1,6 +1,6 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { formatCacheAllResult, formatMcpTextResult, VERSE_DOCS_DEFAULT_MAX_CHARS } from "./formatters.ts";
-import { formatVerseDocsStatus, inspectVerseDocsStatus } from "./status.ts";
+import { formatMissingCommandError, inspectVerseDocsStatus, type VerseDocsStatusSummary } from "./status.ts";
 import {
   McpClientError,
   type OneShotMcpOptions,
@@ -19,6 +19,7 @@ export interface VerseDocsCallOptions {
   maxChars?: number;
   signal?: AbortSignal;
   resolveCommand?: () => Promise<VerseMcpStatus>;
+  inspectStatus?: () => Promise<VerseDocsStatusSummary>;
   request?: (
     command: VerseMcpCommand,
     method: string,
@@ -42,12 +43,15 @@ function commandLine(command: VerseMcpCommand): string {
   return [command.command, ...command.args].join(" ");
 }
 
-async function requireVerseMcpCommand(resolveCommand?: () => Promise<VerseMcpStatus>): Promise<VerseMcpCommand> {
+async function requireVerseMcpCommand(
+  resolveCommand?: () => Promise<VerseMcpStatus>,
+  inspectStatus?: () => Promise<VerseDocsStatusSummary>,
+): Promise<VerseMcpCommand> {
   const status = resolveCommand ? await resolveCommand() : await resolveVerseMcpCommand();
   if (status.command) return status.command;
 
-  const summary = await inspectVerseDocsStatus({ verbose: true });
-  throw new Error(formatVerseDocsStatus(summary, { verbose: true }));
+  const summary = inspectStatus ? await inspectStatus() : await inspectVerseDocsStatus({ verbose: true });
+  throw new Error(formatMissingCommandError(summary));
 }
 
 function actionableMcpError(upstreamTool: string, error: unknown): Error {
@@ -73,7 +77,7 @@ export async function callVerseDocsTool(
   args: Record<string, unknown>,
   options: VerseDocsCallOptions = {},
 ): Promise<VerseDocsToolResult> {
-  const command = await requireVerseMcpCommand(options.resolveCommand);
+  const command = await requireVerseMcpCommand(options.resolveCommand, options.inspectStatus);
   const request = options.request ?? runOneShotMcpRequest;
 
   try {
