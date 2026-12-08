@@ -2,11 +2,11 @@
 
 `pi-verse-docs` is verified against the frozen Pi SDK wave below.
 
-- `@earendil-works/pi-agent-core`: `1.6.0`
-- `@earendil-works/pi-ai`: `1.6.0`
-- `@earendil-works/pi-coding-agent`: `1.6.0`
-- `@earendil-works/pi-tui`: `1.6.0`
-- `@earendil-works/pi-schema`: `1.6.0`
+- `@earendil-works/pi-agent-core`: `1.7.0`
+- `@earendil-works/pi-ai`: `1.7.0`
+- `@earendil-works/pi-coding-agent`: `1.7.0`
+- `@earendil-works/pi-tui`: `1.7.0`
+- `@earendil-works/pi-schema`: `1.7.0`
 
 These are exact development and test pins only. The published peer dependency
 ranges stay `*` so the package keeps working against the Pi version that hosts
@@ -20,6 +20,34 @@ keeps two nested copies and nothing at the top of `node_modules`, which breaks t
 schema test's single-copy assertion and hides which validator Pi actually runs.
 The schema test fails when the installed pi-schema differs from this pin, and
 `npm run smoke:pi` does the same for the four SDK packages above.
+
+## 1.7.0 breaking change that applies here
+
+The official [Pi v1.7.0 release notes](https://github.com/earendil-works/pi/releases/tag/v1.7.0)
+carry a single breaking change: pi stops reporting installs and updates to
+`/api/report-install` and removes the `enableInstallTelemetry` setting
+(`SettingsManager.getEnableInstallTelemetry()` / `setEnableInstallTelemetry()`)
+together with the `PI_TELEMETRY` environment variable. That removal does not
+reach the published behaviour of this package, so no migration is needed:
+
+- `extensions/index.ts` and `lib/**` reference no telemetry, install-report or
+  `SettingsManager` API. The extension surface is still `pi.registerCommand` and
+  `pi.registerTool` only, and the sole host UI calls are `ctx.ui.notify`
+  (`extensions/index.ts`, `lib/status.ts`) and `ctx.ui.input`
+  (`lib/verse-docs.ts`);
+- the one `PI_TELEMETRY` reference in this repository is `scripts/pi-sdk-smoke.mjs`,
+  which exports `PI_TELEMETRY=0` into the harness environment. Pi 1.7.0 no longer
+  reads that variable, so the assignment is a harmless no-op; the harness never
+  asserted on telemetry, and the refreshed report below still records
+  `unhandled_errors=0` and `extension_load_errors=0` with all five cases passing;
+- the remaining 1.7.0 changes target surfaces this package does not use:
+  terminal session resume (OSC 7577), codemode `models.generateImages()` with
+  `{ aspectRatio, size }`, and provider default-model swaps. The harness keeps
+  isolating its profile through `PI_CODING_AGENT_DIR`, which 1.7.0 still honours
+  next to the new `--agent-dir` flag.
+
+The 1.6.0 component-render note below therefore still describes the current
+pins, because this package implements no extension component.
 
 ## 1.6.0 breaking change that applies here
 
@@ -76,7 +104,7 @@ Two behavioural consequences do reach this package:
    `- maxChars: expected number, got string`) instead of TypeBox messages. No
    test or document in this repository asserts the old wording.
 
-`pi-coding-agent` 1.6.0 pins `typebox` to exactly `1.3.27`, so the host keeps its
+`pi-coding-agent` 1.7.0 pins `typebox` to exactly `1.3.27`, so the host keeps its
 own nested copy while this package resolves its `typebox` devDependency at the
 top of `node_modules` (`1.4.7`), which is what its `Type.*` schemas are built with.
 
@@ -109,7 +137,7 @@ The harness starts the real locally pinned Pi CLI (`--offline --no-session
 | `happy_path` | `/verse-docs:search decides` is handled and returns the fixture result `SMOKE_RESULT:decides` |
 | `error_path` | an MCP error is surfaced as a handled error notification while Pi still handles the command |
 | `reload_cleanup` | a second actual Pi process registers the command, returns the fixture result, and both hosts exit cleanly |
-| `host_shell` | the native host shell (PowerShell on Windows, `/bin/sh` on POSIX) launches the pinned CLI and prints exactly the manifest SDK version (`1.6.0`) |
+| `host_shell` | the native host shell (PowerShell on Windows, `/bin/sh` on POSIX) launches the pinned CLI and prints exactly the manifest SDK version (`1.7.0`) |
 
 Every case also fails on unhandled rejection, extension load error or a non-zero
 exit, and `tests/pi-sdk-smoke-contract.test.mjs` feeds the assertion helpers
