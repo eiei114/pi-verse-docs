@@ -25,10 +25,12 @@
 - Keep probing the remaining Python candidates when one launcher cannot report a version, and accept `Python X.Y` version lines with the patch defaulting to `0`, so `verse_docs_status` finds a working 3.10+ interpreter on PATH instead of blaming the first launcher. A found but too-old interpreter still wins over an unversioned one, and the "could not determine the version" message is now reported only after every candidate was tried, names the launcher that misbehaved and includes the python.org install URL.
 - Name every Python candidate that could not report a version in the "could not determine the version" message: the first launcher keeps the existing sentence and the remaining ones are appended as ` Also probed without a version: <cmd>, <cmd>`, so a user whose launchers all stay silent sees every install to repair instead of only the first. The probe order, the `checked` list and the supported and too-old messages are unchanged, and the list is omitted when a single candidate was probed.
 - Prepare patch version 0.3.13 for the unversioned-candidate message change; this does not publish, tag or release the package.
+- Prepare patch version 0.3.14 for the README release-section refresh; this does not publish, tag or release the package.
 
 ### Documentation
 
 - Removed the resolved 2026-07-04 auto-release investigation note; the workflow fix is now in place.
+- Rewrite the README `## Release` section to the shipped Trusted Publishing flow: bump the version on `main`, then a maintainer runs **Release (manual)** (`.github/workflows/auto-release.yml`); merging does not tag, release or publish, an already published `name@version` is skipped, and local `npm publish` with an OTP is only the exceptional fallback documented in `docs/release.md`.
 
 ## [0.3.7] - 2026-09-30
 
