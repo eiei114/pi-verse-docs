@@ -33,7 +33,8 @@ reach the published behaviour of this package, so no migration is needed:
 - `extensions/index.ts` and `lib/**` reference no telemetry, install-report or
   `SettingsManager` API. The extension surface is still `pi.registerCommand` and
   `pi.registerTool` only, and the sole host UI calls are `ctx.ui.notify`
-  (`lib/status.ts`) and `ctx.ui.input` (`lib/verse-docs.ts`);
+  (`extensions/index.ts`, `lib/status.ts`) and `ctx.ui.input`
+  (`lib/verse-docs.ts`);
 - the one `PI_TELEMETRY` reference in this repository is `scripts/pi-sdk-smoke.mjs`,
   which exports `PI_TELEMETRY=0` into the harness environment. Pi 1.7.0 no longer
   reads that variable, so the assignment is a harmless no-op; the harness never
