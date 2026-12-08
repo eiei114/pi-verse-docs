@@ -165,16 +165,11 @@ npm run ci
 
 This package is configured for npm Trusted Publishing. No `NPM_TOKEN` is stored in the repo.
 
-Manual publish with npm 2FA / OTP is also supported from a logged-in maintainer machine.
+1. Bump the version and push the change to `main`. Merging does not tag, release or publish.
+2. A maintainer manually runs **Release (manual)** (`.github/workflows/auto-release.yml`) on `main`. It creates the tag and GitHub Release, then dispatches `publish.yml` to publish to npm.
+3. An already published `name@version` is skipped, so a retried run is safe.
 
-```bash
-npm run ci
-npm publish --access public
-```
-
-If npm challenges for 2FA, the CLI will prompt for an OTP, or you can pass `--otp=<code>`.
-
-See [`docs/release.md`](docs/release.md).
+Publishing straight from a maintainer machine with `npm publish` and an OTP is an exceptional manual fallback; see the "Manual local publish with OTP" section in [`docs/release.md`](docs/release.md), which also covers the other publish triggers.
 
 ## Security
 
