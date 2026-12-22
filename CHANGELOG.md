@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.15] - 2026-12-22
+
+### Changed
+
+- Dependabot: chore(deps-dev): bump the npm-dependencies group with 3 updates (#88).
+
 ## 0.3.6 - 2026-09-27
 
 - chore: periodic patch bump after 7+ days without npm publish
