@@ -2,11 +2,11 @@
 
 `pi-verse-docs` is verified against the frozen Pi SDK wave below.
 
-- `@earendil-works/pi-agent-core`: `1.7.0`
-- `@earendil-works/pi-ai`: `1.7.0`
-- `@earendil-works/pi-coding-agent`: `1.7.0`
-- `@earendil-works/pi-tui`: `1.7.0`
-- `@earendil-works/pi-schema`: `1.7.0`
+- `@earendil-works/pi-agent-core`: `1.8.0`
+- `@earendil-works/pi-ai`: `1.8.0`
+- `@earendil-works/pi-coding-agent`: `1.8.0`
+- `@earendil-works/pi-tui`: `1.8.0`
+- `@earendil-works/pi-schema`: `1.8.0`
 
 These are exact development and test pins only. The published peer dependency
 ranges stay `*` so the package keeps working against the Pi version that hosts
@@ -20,6 +20,29 @@ keeps two nested copies and nothing at the top of `node_modules`, which breaks t
 schema test's single-copy assertion and hides which validator Pi actually runs.
 The schema test fails when the installed pi-schema differs from this pin, and
 `npm run smoke:pi` does the same for the four SDK packages above.
+
+## 1.8.0 breaking changes that apply here
+
+The official [Pi v1.8.0 release notes](https://github.com/earendil-works/pi/releases/tag/v1.8.0)
+list three breaking changes: `getShellConfig()` now returns `commandTransport: "env"`
+for Git Bash and other `bash.exe` on Windows (extensions that spawn the shell from
+`getShellConfig()` must pass the command through the new `SHELL_COMMAND_ENV_VAR`
+instead of appending it to `args`); `SessionManager.open(path)` without `sessionDir`
+now creates new sessions in the default directory of the session's cwd instead of
+the opened file's folder (and `usesDefaultSessionDir()` now reports whether a
+custom session directory was given); and OpenRouter's chat-completions image API
+was renamed from `openrouter-images` to `openrouter-chat-images` (`openrouter-images`
+now means the `POST /images` endpoint). None of these reach this package:
+
+- `extensions/index.ts` and `lib/**` never call `getShellConfig()`, never spawn a
+  shell, and never import shell helpers from Pi; the only subprocess boundary is
+  the `verse-mcp` stdio process launched by `lib/verse-mcp-client.ts`.
+- This package does not open or manage Pi sessions; it registers commands and
+  tools only and has no `SessionManager` dependency.
+- This package makes no model or image-generation requests and carries no
+  OpenRouter image API configuration.
+
+The 1.7.0 note below still applies as written.
 
 ## 1.7.0 breaking change that applies here
 
@@ -104,7 +127,7 @@ Two behavioural consequences do reach this package:
    `- maxChars: expected number, got string`) instead of TypeBox messages. No
    test or document in this repository asserts the old wording.
 
-`pi-coding-agent` 1.7.0 pins `typebox` to exactly `1.3.27`, so the host keeps its
+`pi-coding-agent` 1.8.0 pins `typebox` to exactly `1.3.27`, so the host keeps its
 own nested copy while this package resolves its `typebox` devDependency at the
 top of `node_modules` (`1.4.7`), which is what its `Type.*` schemas are built with.
 
@@ -137,7 +160,7 @@ The harness starts the real locally pinned Pi CLI (`--offline --no-session
 | `happy_path` | `/verse-docs:search decides` is handled and returns the fixture result `SMOKE_RESULT:decides` |
 | `error_path` | an MCP error is surfaced as a handled error notification while Pi still handles the command |
 | `reload_cleanup` | a second actual Pi process registers the command, returns the fixture result, and both hosts exit cleanly |
-| `host_shell` | the native host shell (PowerShell on Windows, `/bin/sh` on POSIX) launches the pinned CLI and prints exactly the manifest SDK version (`1.7.0`) |
+| `host_shell` | the native host shell (PowerShell on Windows, `/bin/sh` on POSIX) launches the pinned CLI and prints exactly the manifest SDK version (`1.8.0`) |
 
 Every case also fails on unhandled rejection, extension load error or a non-zero
 exit, and `tests/pi-sdk-smoke-contract.test.mjs` feeds the assertion helpers
