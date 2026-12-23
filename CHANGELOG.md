@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.16] - 2026-12-23
+
+### Changed
+
+- Dependabot: bump the pi-sdk group with 5 updates (@earendil-works/pi-{ai,agent-core,coding-agent,schema,tui} 1.7.0 -> 1.8.0) (#87).
+
 ## [0.3.15] - 2026-12-22
 
 ### Changed
